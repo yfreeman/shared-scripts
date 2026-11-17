@@ -55,6 +55,15 @@ if [ "${SGREP_SKIP_MODEL:-0}" != 1 ] && [ -x "$SHARED_DIR/bin/sgrep" ]; then
   "$SHARED_DIR/shell/get-sgrep-model.sh"
 fi
 
+# ocr (Open Code Review) release binary → bin/ocr (gitignored, per-platform).
+# Powers skills/ocr-delegate + skills/ocr-review. The download is
+# checksum-verified and pinned in shell/get-ocr.sh; skip with OCR_SKIP=1.
+# On macOS get-ocr.sh exits with a pointer to `brew install open-code-review`,
+# which is fine — the skill works off whatever `ocr` resolves to on PATH.
+if [ "${OCR_SKIP:-0}" != 1 ] && ! command -v ocr >/dev/null 2>&1; then
+  "$SHARED_DIR/shell/get-ocr.sh" || echo "ocr not installed (see skills/ocr-delegate for the manual path)"
+fi
+
 # Add shared-scripts .rc to shell rc file
 if grep -qF "$SOURCE_LINE" "$RC" 2>/dev/null; then
   echo "Already installed in $RC"
