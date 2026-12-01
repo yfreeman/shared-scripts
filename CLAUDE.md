@@ -26,7 +26,7 @@ whatever your container's docs say) and is yours to edit.
 | Command | What it's for |
 |---|---|
 | `sgrep` | Passage-level search over notes/code — ripgrep-style flags. Works instantly, no index needed. |
-| `sgrep --semantic "phrase"` | Meaning-based search. Needs a per-directory index; add `--index-if-missing` and the first query builds it (`.sgrep/` next to your files, git/self-ignored). The embedding model is pre-configured via `SGREP_MODEL_DIR` — don't unset it. |
+| `sgrep --semantic "phrase"` | Meaning-based search. Only works inside a git repo, with one index per repo at its root (`.sgrep/`, git/self-ignored), used from any subdirectory; add `--index-if-missing` and the first query builds it. The embedding model is pre-configured via `SGREP_MODEL_DIR` — don't unset it. |
 | `ta` / `term-agent` | Persistent tmux-backed terminal sessions for long-running commands — see the `terminal-session` skill. |
 | `chrome` / `start-chrome` | Local headless Chrome when you need one. |
 | `age-encrypt`, `age-decrypt`, `age-recipients`, `age-reencrypt` | Encrypted secrets via `age-store/` — see the `age-secrets` skill before touching secrets. Never commit decrypted material. |

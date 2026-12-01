@@ -1,0 +1,108 @@
+---
+name: sgrep
+description: Search notes, docs and code with sgrep, which returns ranked passages instead of a wall of matching lines. Use to find where something is explained, discussed or implemented, when you know some of the words or only the idea, or to list every usage of a term. Covers choosing lexical or semantic search, writing good queries, and the one-index-per-repository rule. Triggers on "search my notes", "find where we", "which file explains", sgrep, semantic search.
+---
+
+# sgrep
+
+sgrep takes ripgrep-style patterns and flags, and returns the best **passages** (a paragraph or section, a whole
+function), ranked. Lexical search reads the live files: no index, no setup, any directory.
+
+## Choose the search
+
+| You have | Use |
+|---|---|
+| Words that are probably in the text: names, terms, error messages | `sgrep -e word1 -e word2 [PATH]` |
+| Only the idea, and the text may use other words | `sgrep --semantic "what the passage says" [PATH]` (git repositories only) |
+| Both, or you are not sure | `sgrep -e word --semantic "what it says" [PATH]` |
+| Every usage of a term | `sgrep --all --hits 'term' [PATH]` |
+
+Start with lexical search: it is faster and wins when you know the words. Semantic search wins when your wording differs from
+the text. Together they give **two separate lists**, lexical first and then the ones marked `[semantic]`. They are not
+merged, and their scores cannot be compared, so judge each list by reading its passages.
+
+## Write lexical queries
+
+- **One `-e` per word.** `sgrep 'red fox'` looks for that exact phrase. `sgrep -e red -e fox` ranks passages by
+  either word, with the best matches for both first.
+- **Use rare, specific words**, not whole sentences. Filler words only add noise.
+- **There is no stemming.** Cover word forms and synonyms with a regex: `-e 'deploy\w*'`, `-e 'docker|podman'`.
+- **Name the section as well as the detail.** In Markdown, words from the headings above a passage help it rank:
+  `-e rollback -e timeout` favors the timeout paragraph under "Rollback". At least one word must be in
+  the passage itself.
+- **File names are not searched.** To find a file by its name, use `rg --files | rg name`.
+- `--require P` and `--exclude P` keep or drop passages by their own text (not their headings or the rest of the file).
+- Lowercase patterns ignore case; a capital letter makes a pattern case-sensitive (`-i` ignores case, `-s` is exact).
+- Narrow with paths, `-t md`, or `-g '*.yml'`. By default only Markdown, text and common code types are searched; any
+  `-t`, `-T` or `-g` replaces that default. Files ignored by git are skipped unless you add `--no-ignore`.
+
+## Write semantic queries
+
+- Describe **what the passage says**, in a full phrase: `"how failed jobs are retried"`, not `"retry jobs"`.
+- `--semantic` can be repeated to try different wordings; each result keeps its best score, and `phrase` in the JSON says
+  which wording found it.
+- You can also pass a short, made-up answer written the way the text might say it. That sometimes helps, but it has not
+  been measured here, so use it as a second try.
+- With `--semantic`, positional arguments are **paths**. Lexical words need `-e`.
+
+## The index: one per git repository
+
+- Semantic search works **only inside a git repository**. Outside one it fails (exit 2): use lexical search instead, and do
+  **not** run `git init` just to enable it.
+- The index covers the whole repository and is kept at its root (`.sgrep/`, ignored by git). It works from any
+  subdirectory, and results stay within the paths you search. **Never try to make one per subdirectory.**
+- Worktrees and submodules are repositories of their own. Search one repository at a time.
+- If there is no index, add `--index-if-missing` to build it on the first query, or run `sgrep --index`. A first build can
+  take minutes (very roughly 30-120 chunks per second), so run it in the background for a large repository. Above 20000
+  files it must be started with `sgrep --index`: ask the user first.
+- Changed files drop out of the semantic results, with a warning, and new files are missing until you run `sgrep --refresh`
+  (from any directory in the repository). It re-embeds only what changed.
+- The model comes from `SGREP_MODEL_DIR`, which is already set. Don't unset it. If something does not work, run
+  `sgrep --doctor`: it checks the setup and says what to fix.
+
+## Read the results
+
+```
+ 1. 1.797  notes/cooking.md:1-4
+      # Sourdough
+      ...
+```
+
+Each result is the rank, score and `path:first-last`, then the passage. Scores only order the results of one list of one
+search. **Open the file at those lines before you rely on a result**: a passage can lack important context.
+
+`--json` prints one event per line (a superset of `rg --json`). Useful fields of a `match` (under `data`):
+
+| Field | Meaning |
+|---|---|
+| `path.text`, `line_number`, `end_line_number` | Where it is |
+| `lines.text` | The passage |
+| `context` | Where it sits, outermost first: the headings above it (Markdown) or the enclosing class, impl or element. Not part of the passage |
+| `kind`, `symbol` | For code: what it is, and its name |
+| `source` | `bm25` (lexical) or `semantic` |
+| `phrase` | The `--semantic` phrase that found it |
+
+If Markdown semantic results never have a `context`, the index was built by an older version. Run `sgrep --index` once; with
+the same options, unchanged text is not embedded again. If the index was built with options such as `-t`, `-g` or
+`--header`, repeat them, because `--index` (unlike `--refresh`) does not remember them.
+
+Shorter output: `--limit N` (default 20 per list), `--no-text` (locations only), `--hits` (matching lines only). stderr says when
+the lexical list is cut short; `--all` returns every lexical match.
+
+## When nothing is found (exit 1)
+
+1. Split a phrase into one `-e` per word, then add word forms and synonyms.
+2. Check the file types: try `-t all`, or `-g '*.ext'`. Check whether git ignores the files: `--no-ignore`.
+3. In a git repository, try `--semantic`.
+
+Exit codes: 0 found, 1 nothing found, 2 error. Read stderr: it names the usual causes.
+
+## Examples
+
+```sh
+sgrep -e 'retr(y|ies)' -e backoff -t md docs/                      # words, with their forms, in Markdown
+sgrep -e rollback -e timeout                                       # a section and a detail
+sgrep --index-if-missing --semantic "why we stopped using a queue" # only the idea
+sgrep --json --limit 5 -e cache --semantic "when stale entries are dropped" src/
+sgrep --all --hits -w parse_config                                 # every usage, matching lines only
+```
