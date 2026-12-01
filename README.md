@@ -18,7 +18,7 @@ shared-scripts/
 ├── python/          # Python scripts (each in its own subdirectory)
 │   └── term-agent/  # ↳ git submodule (github.com/yfreeman/term-agent)
 ├── rust/            # Rust projects
-│   └── sgrep/       # ↳ git submodule (github-personal/yfreeman/sgrep):
+│   └── sgrep/       # ↳ git submodule (github.com/yfreeman/sgrep):
 │                    #   passage-level BM25 search, ripgrep-style CLI
 ├── models/          # gitignored: sgrep semantic embedding model
 │                    #   (granite-97m-r2/; fetched by shell/get-sgrep-model.sh)
