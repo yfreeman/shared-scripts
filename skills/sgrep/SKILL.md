@@ -16,6 +16,7 @@ function), ranked. Lexical search reads the live files: no index, no setup, any 
 | Only the idea, and the text may use other words | `sgrep --semantic "what the passage says" [PATH]` (git repositories only) |
 | Both, or you are not sure | `sgrep -e word --semantic "what it says" [PATH]` |
 | A word that may only be in a file's name | `sgrep -e word [PATH]` (matching names come after the passages); add `--names` for more |
+| A good passage, and you want others like it | `sgrep --similar path:line [PATH]` (git repositories only) |
 | Every usage of a term | `sgrep --all --hits 'term' [PATH]` |
 
 Start with lexical search: it is faster and wins when you know the words. Semantic search wins when your wording differs from
@@ -48,9 +49,27 @@ merged, and their scores cannot be compared, so judge each list by reading its p
   been measured here, so use it as a second try.
 - With `--semantic`, positional arguments are **paths**. Lexical words need `-e`.
 
+## Find similar passages
+
+Once a search finds one good passage, `--similar` finds others close to it in meaning, even in other words: related notes,
+code that does much the same, or explanations that need the same edit.
+
+```sh
+sgrep --similar docs/design.md:690-697      # paste a location from a result, or use any line in the passage
+sgrep --similar src/retry.rs:40 -t rust     # filters and paths narrow it
+```
+
+- It is fast and loads no model, but needs the repository's index. It searches the **whole repository** unless you give
+  paths, even from a subdirectory.
+- It leaves out the rest of the same file (`--same-file` adds it). It cannot be combined with `-e` or `--semantic`.
+- Results lean toward the same directory, because file paths are part of the vectors. To look elsewhere, give other paths.
+- **A high score does not mean that a passage is related**, and there may be no good match. Read the results. To find every
+  use of a term, use `--all --hits` instead.
+- If it says the file changed, run `sgrep --refresh` and check the line number again.
+
 ## The index: one per git repository
 
-- Semantic search works **only inside a git repository**. Outside one it fails (exit 2): use lexical search instead, and do
+- Semantic search and `--similar` work **only inside a git repository**. Outside one it fails (exit 2): use lexical search instead, and do
   **not** run `git init` just to enable it.
 - The index covers the whole repository and is kept at its root (`.sgrep/`, ignored by git). It works from any
   subdirectory, and results stay within the paths you search. **Never try to make one per subdirectory.**
@@ -58,7 +77,7 @@ merged, and their scores cannot be compared, so judge each list by reading its p
 - If there is no index, add `--index-if-missing` to build it on the first query, or run `sgrep --index`. A first build can
   take minutes (very roughly 30-120 chunks per second), so run it in the background for a large repository. Above 20000
   files it must be started with `sgrep --index`: ask the user first.
-- Changed files drop out of the semantic results, with a warning, and new files are missing until you run `sgrep --refresh`
+- Changed and deleted files drop out of the semantic results, with a warning, and new files are missing until you run `sgrep --refresh`
   (from any directory in the repository). It re-embeds only what changed.
 - The model comes from `SGREP_MODEL_DIR`, which is already set. Don't unset it. If something does not work, run
   `sgrep --doctor`: it checks the setup and says what to fix.
@@ -83,7 +102,7 @@ search. **Open the file at those lines before you rely on a result**: a passage 
 | `lines.text` | The passage |
 | `context` | Where it sits, outermost first: the headings above it (Markdown) or the enclosing class, impl or element. Not part of the passage |
 | `kind`, `symbol` | For code: what it is, and its name |
-| `source` | `bm25` (lexical) or `semantic` |
+| `source` | `bm25` (lexical), `semantic` or `similar` |
 | `phrase` | The `--semantic` phrase that found it |
 
 If Markdown semantic results never have a `context`, the index was built by an older version. Run `sgrep --index` once; with
