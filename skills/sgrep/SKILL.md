@@ -15,6 +15,7 @@ function), ranked. Lexical search reads the live files: no index, no setup, any 
 | Words that are probably in the text: names, terms, error messages | `sgrep -e word1 -e word2 [PATH]` |
 | Only the idea, and the text may use other words | `sgrep --semantic "what the passage says" [PATH]` (git repositories only) |
 | Both, or you are not sure | `sgrep -e word --semantic "what it says" [PATH]` |
+| A word that may only be in a file's name | `sgrep -e word [PATH]` (matching names come after the passages); add `--names` for more |
 | Every usage of a term | `sgrep --all --hits 'term' [PATH]` |
 
 Start with lexical search: it is faster and wins when you know the words. Semantic search wins when your wording differs from
@@ -30,7 +31,9 @@ merged, and their scores cannot be compared, so judge each list by reading its p
 - **Name the section as well as the detail.** In Markdown, words from the headings above a passage help it rank:
   `-e rollback -e timeout` favors the timeout paragraph under "Rollback". At least one word must be in
   the passage itself.
-- **File names are not searched.** To find a file by its name, use `rg --files | rg name`.
+- **File names are searched too**, as a separate list marked `[name]` after the passages: the best 5, more with `--names`,
+  none with `--no-names` or `--hits`. It helps when a note's title is only in its file name. `release notes` also finds `release-notes.md`. Add `-t all` to include every
+  file type, such as PDFs (by name only). A name match says nothing about the contents, so open the file to check.
 - `--require P` and `--exclude P` keep or drop passages by their own text (not their headings or the rest of the file).
 - Lowercase patterns ignore case; a capital letter makes a pattern case-sensitive (`-i` ignores case, `-s` is exact).
 - Narrow with paths, `-t md`, or `-g '*.yml'`. By default only Markdown, text and common code types are searched; any
@@ -68,7 +71,8 @@ merged, and their scores cannot be compared, so judge each list by reading its p
       ...
 ```
 
-Each result is the rank, score and `path:first-last`, then the passage. Scores only order the results of one list of one
+Each result is the rank, score and `path:first-last`, then the passage. (`[name]` results are only the rank, score and path;
+in `--json` they are `name` events, not `match` events.) Scores only order the results of one list of one
 search. **Open the file at those lines before you rely on a result**: a passage can lack important context.
 
 `--json` prints one event per line (a superset of `rg --json`). Useful fields of a `match` (under `data`):
@@ -89,13 +93,16 @@ the same options, unchanged text is not embedded again. If the index was built w
 Shorter output: `--limit N` (default 20 per list), `--no-text` (locations only), `--hits` (matching lines only). stderr says when
 the lexical list is cut short; `--all` returns every lexical match.
 
-## When nothing is found (exit 1)
+## When nothing useful is found
+
+Exit code 1 means no list has results. If only a file name matched, the exit code is 0 but no text matched: open the
+file, or continue below.
 
 1. Split a phrase into one `-e` per word, then add word forms and synonyms.
 2. Check the file types: try `-t all`, or `-g '*.ext'`. Check whether git ignores the files: `--no-ignore`.
 3. In a git repository, try `--semantic`.
 
-Exit codes: 0 found, 1 nothing found, 2 error. Read stderr: it names the usual causes.
+Exit codes: 0 found (a passage, a file name or a semantic result), 1 nothing found, 2 error. Read stderr: it names the usual causes.
 
 ## Examples
 
