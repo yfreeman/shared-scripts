@@ -33,14 +33,12 @@ else
     echo "✓ Claude Code installed"
 fi
 
-install_npm_global osgrep         osgrep
 install_npm_global codex          @openai/codex
 install_npm_global playwright-cli @playwright/cli
 
 echo ""
 echo "=== Verifying installations ==="
 claude --version 2>/dev/null         | head -n 1 || echo "claude: not in PATH"
-osgrep --version 2>/dev/null         | head -n 1 || echo "osgrep: not in PATH"
 codex --version 2>/dev/null          | head -n 1 || echo "codex: not in PATH"
 playwright-cli --version 2>/dev/null | head -n 1 || echo "playwright-cli: not in PATH"
 

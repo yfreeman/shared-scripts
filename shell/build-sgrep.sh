@@ -36,6 +36,9 @@ echo "[build-sgrep] installing sgrep + sgrep-sem -> $here/bin/"
 cp "$build_dir/target/release/sgrep" "$build_dir/target/release/sgrep-sem" "$here/bin/"
 chmod +x "$here/bin/sgrep" "$here/bin/sgrep-sem"
 
-# glibc floor sanity check (must be <= oldest target container's glibc)
-floor=$(objdump -T "$here/bin/sgrep" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)
+# glibc floor sanity check, Linux only (must be <= oldest target container's glibc)
+floor="n/a"
+if [ "$(uname -s)" = Linux ]; then
+  floor=$(objdump -T "$here/bin/sgrep" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)
+fi
 echo "[build-sgrep] done: $("$here/bin/sgrep" --version 2>/dev/null || echo "?") (symbol floor $floor)"
