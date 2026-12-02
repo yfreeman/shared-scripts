@@ -28,7 +28,8 @@ merged, and their scores cannot be compared, so judge each list by reading its p
 - **One `-e` per word.** `sgrep 'red fox'` looks for that exact phrase. `sgrep -e red -e fox` ranks passages by
   either word, with the best matches for both first.
 - **Use rare, specific words**, not whole sentences. Filler words only add noise.
-- **There is no stemming.** Cover word forms and synonyms with a regex: `-e 'deploy\w*'`, `-e 'docker|podman'`.
+- **Word forms:** `deploying` does not find "deployed" unless you add `--stem`, which covers plain English words only (one
+  per `-e`). For synonyms, other languages or irregular forms, use a regex: `-e 'docker|podman'`, `-e 'run|ran'`.
 - **Name the section as well as the detail.** In Markdown, words from the headings above a passage help it rank:
   `-e rollback -e timeout` favors the timeout paragraph under "Rollback". At least one word must be in
   the passage itself.
@@ -109,6 +110,10 @@ If Markdown semantic results never have a `context`, the index was built by an o
 the same options, unchanged text is not embedded again. If the index was built with options such as `-t`, `-g` or
 `--header`, repeat them, because `--index` (unlike `--refresh`) does not remember them.
 
+To see why a passage ranks where it does, add `--explain`. `--format csv|md|xml` is for handing results to another tool or a
+person; for your own use, prefer the default or `--json`. `--min-score` and `--min-similarity` drop low scores, but there
+is no good general threshold: look at the scores of a search first, and never take a high score as proof.
+
 Shorter output: `--limit N` (default 20 per list), `--no-text` (locations only), `--hits` (matching lines only). stderr says when
 the lexical list is cut short; `--all` returns every lexical match.
 
@@ -117,11 +122,18 @@ the lexical list is cut short; `--all` returns every lexical match.
 Exit code 1 means no list has results. If only a file name matched, the exit code is 0 but no text matched: open the
 file, or continue below.
 
-1. Split a phrase into one `-e` per word, then add word forms and synonyms.
+1. Split a phrase into one `-e` per word, then add `--stem` and synonyms. If it must stay a phrase, try `--overlap 200`: it
+   may cross a cut in a long paragraph.
 2. Check the file types: try `-t all`, or `-g '*.ext'`. Check whether git ignores the files: `--no-ignore`.
 3. In a git repository, try `--semantic`.
 
 Exit codes: 0 found (a passage, a file name or a semantic result), 1 nothing found, 2 error. Read stderr: it names the usual causes.
+
+## Maintenance
+
+- `sgrep --prune` lists indexes that nothing can use. It deletes nothing by itself. **Do not add `--delete` unless the user
+  asked for it**, and show them the list first.
+- `sgrep --bench FILE` measures search quality on a file of queries with expected results. `sgrep --help` shows the format.
 
 ## Examples
 
